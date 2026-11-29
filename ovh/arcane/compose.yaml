@@ -1,0 +1,21 @@
+services:
+  arcane-manager:
+    image: ghcr.io/getarcaneapp/manager:latest
+    container_name: arcane-manager
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:3552:3552"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/docker:/opt/docker
+      - ./data:/app/data
+    environment:
+      - TZ=Australia/Sydney
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - ARCANE_ENCRYPTION_KEY=${ARCANE_ENCRYPTION_KEY:?ARCANE_ENCRYPTION_KEY is required}
+      - ARCANE_APP_URL=http://${OVH_TAILSCALE_IP}:3552
+      - ARCANE_PROJECTS_DIRECTORY=/opt/docker
+      - PROJECTS_DIRECTORY=/opt/docker
+      - ARCANE_ANALYTICS_ENABLED=false

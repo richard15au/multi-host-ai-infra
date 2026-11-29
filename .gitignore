@@ -1,0 +1,31 @@
+# Never commit secrets, keys, or live server state
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+*.key
+*.pem
+rclone.conf
+backup-stack.env
+
+# Runtime container data & databases
+data/
+*/data/
+*/*/data/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite3-wal
+*.sqlite-shm
+*.sqlite3-shm
+
+# Backup archives
+*.tar.gz
+*.zip
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

@@ -1,0 +1,32 @@
+services:
+  arcane-agent:
+    image: ghcr.io/getarcaneapp/agent:latest
+    container_name: arcane-agent
+    restart: unless-stopped
+    mem_limit: 256m
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/docker:/opt/docker
+    environment:
+      - TZ=Australia/Sydney
+      - ARCANE_AGENT=true
+      - ARCANE_AGENT_TRANSPORT=auto
+      - ARCANE_AGENT_TOKEN=${ARCANE_AGENT_TOKEN:?ARCANE_AGENT_TOKEN is required}
+      - ARCANE_MANAGER_API_URL=http://${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:3552
+      - ARCANE_PROJECTS_DIRECTORY=/opt/docker
+
+  beszel-agent:
+    image: henrygd/beszel-agent:latest
+    container_name: beszel-agent
+    restart: unless-stopped
+    mem_limit: 128m
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./data/beszel-agent:/var/lib/beszel-agent
+    environment:
+      - TZ=Australia/Sydney
+      - LISTEN=${ORACLE_TAILSCALE_IP:?ORACLE_TAILSCALE_IP is required}:45876
+      - KEY=${BESZEL_AGENT_KEY:?BESZEL_AGENT_KEY is required}
+      - TOKEN=${BESZEL_AGENT_TOKEN:?BESZEL_AGENT_TOKEN is required}
+      - HUB_URL=http://${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:8090

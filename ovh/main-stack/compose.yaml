@@ -1,0 +1,176 @@
+networks:
+  ai_net:
+    name: ai_net
+    driver: bridge
+
+services:
+  caddy:
+    image: caddy:alpine
+    container_name: caddy
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy/data:/data
+      - ./data/caddy/config:/config
+    environment:
+      - TZ=Australia/Sydney
+      - DOMAIN=${DOMAIN:?DOMAIN is required}
+      - ACME_EMAIL=${ACME_EMAIL:?ACME_EMAIL is required}
+    networks:
+      - ai_net
+
+  omniroute:
+    image: diegosouzapw/omniroute:latest
+    container_name: omniroute
+    restart: unless-stopped
+    mem_limit: 1024m
+    ports:
+      - "${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:3000:3000"
+    volumes:
+      - ./data/omniroute:/app/data
+    environment:
+      - TZ=Australia/Sydney
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - DATA_DIR=/app/data
+      - STORAGE_ENCRYPTION_KEY=${OMNIROUTE_STORAGE_ENCRYPTION_KEY:?OMNIROUTE_STORAGE_ENCRYPTION_KEY is required}
+      - OMNIROUTE_DIRECT_HEADERS_TIMEOUT_MS=${OMNIROUTE_DIRECT_HEADERS_TIMEOUT_MS:-300000}
+      - OMNIROUTE_LOCAL_DIRECT_HEADERS_TIMEOUT_MS=${OMNIROUTE_LOCAL_DIRECT_HEADERS_TIMEOUT_MS:-300000}
+      - STREAM_IDLE_TIMEOUT_MS=${STREAM_IDLE_TIMEOUT_MS:-600000}
+      - RATE_LIMIT_MAX_WAIT_MS=${RATE_LIMIT_MAX_WAIT_MS:-300000}
+      - OMNIROUTE_DIRECT_DISPATCHER_CONNECTIONS=${OMNIROUTE_DIRECT_DISPATCHER_CONNECTIONS:-32}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - ai_net
+
+  hermes-gateway:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermes-gateway
+    restart: unless-stopped
+    mem_limit: 2560m
+    command: ["gateway", "run"]
+    ports:
+      - "${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:8642:8642"
+    volumes:
+      - ./data/hermes:/opt/data
+    environment:
+      - TZ=Australia/Sydney
+      - API_SERVER_ENABLED=true
+      - API_SERVER_HOST=0.0.0.0
+      - OPENAI_BASE_URL=http://omniroute:3000/v1
+      - OPENAI_API_KEY=${OMNIROUTE_API_KEY:-}
+      - FIRECRAWL_API_URL=http://${ORACLE_TAILSCALE_IP:-127.0.0.1}:3002
+      - CRAWL4AI_API_URL=http://${ORACLE_TAILSCALE_IP:-127.0.0.1}:11235
+    depends_on:
+      - omniroute
+    networks:
+      - ai_net
+
+  hermes-dashboard:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermes-dashboard
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ["dashboard", "--host", "0.0.0.0", "--port", "9119", "--insecure"]
+    ports:
+      - "${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:9119:9119"
+    volumes:
+      - ./data/hermes:/opt/data
+    environment:
+      - TZ=Australia/Sydney
+      - GATEWAY_HEALTH_URL=http://hermes-gateway:8642
+    depends_on:
+      - hermes-gateway
+    networks:
+      - ai_net
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    mem_limit: 1536m
+    ports:
+      - "${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:5678:5678"
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+    environment:
+      - TZ=Australia/Sydney
+      - GENERIC_TIMEZONE=Australia/Sydney
+      - N8N_HOST=n8n.${DOMAIN:?DOMAIN is required}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://n8n.${DOMAIN}/
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY is required}
+      - DB_TYPE=sqlite
+      - DB_SQLITE_VACUUM_ON_STARTUP=true
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+    networks:
+      - ai_net
+
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - ./data/vaultwarden:/data
+    environment:
+      - TZ=Australia/Sydney
+      - DOMAIN=https://vault.${DOMAIN:?DOMAIN is required}
+      - WEBSOCKET_ENABLED=true
+      - SIGNUPS_ALLOWED=${VAULTWARDEN_SIGNUPS_ALLOWED:-false}
+      - ADMIN_TOKEN=${VAULTWARDEN_ADMIN_TOKEN:?VAULTWARDEN_ADMIN_TOKEN is required}
+    networks:
+      - ai_net
+
+  beszel:
+    image: henrygd/beszel:latest
+    container_name: beszel
+    restart: unless-stopped
+    mem_limit: 384m
+    ports:
+      - "${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:8090:8090"
+    volumes:
+      - ./data/beszel:/beszel_data
+    environment:
+      - TZ=Australia/Sydney
+    networks:
+      - ai_net
+
+  beszel-agent:
+    image: henrygd/beszel-agent:latest
+    container_name: beszel-agent
+    restart: unless-stopped
+    mem_limit: 128m
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./data/beszel-agent:/var/lib/beszel-agent
+    environment:
+      - TZ=Australia/Sydney
+      - LISTEN=${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:45876
+      - KEY=${BESZEL_AGENT_KEY:-}
+      - TOKEN=${BESZEL_AGENT_TOKEN:-}
+      - HUB_URL=http://${OVH_TAILSCALE_IP}:8090
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:3001:3001"
+    volumes:
+      - ./data/uptime-kuma:/app/data
+    environment:
+      - TZ=Australia/Sydney
+      - UPTIME_KUMA_PORT=3001
+    networks:
+      - ai_net

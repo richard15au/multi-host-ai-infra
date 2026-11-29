@@ -1,0 +1,94 @@
+networks:
+  crawler_net:
+    name: crawler_net
+    driver: bridge
+
+services:
+  firecrawl-redis:
+    image: redis:7-alpine
+    container_name: firecrawl-redis
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - ./data/redis:/data
+    environment:
+      - TZ=Australia/Sydney
+    networks:
+      - crawler_net
+
+  nuq-postgres:
+    image: ghcr.io/firecrawl/nuq-postgres:latest
+    container_name: firecrawl-nuq-postgres
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    environment:
+      - TZ=Australia/Sydney
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${FIRECRAWL_PG_PASSWORD:?FIRECRAWL_PG_PASSWORD is required}
+      - POSTGRES_DB=postgres
+    networks:
+      - crawler_net
+
+  firecrawl-playwright:
+    image: ghcr.io/firecrawl/playwright-service:latest
+    container_name: firecrawl-playwright
+    restart: unless-stopped
+    mem_limit: 2560m
+    shm_size: "1gb"
+    environment:
+      - TZ=Australia/Sydney
+      - PORT=3000
+      - BLOCK_MEDIA=true
+    networks:
+      - crawler_net
+
+  firecrawl-api:
+    image: ghcr.io/firecrawl/firecrawl:latest
+    container_name: firecrawl-api
+    restart: unless-stopped
+    mem_limit: 2048m
+    ports:
+      - "${ORACLE_TAILSCALE_IP:?ORACLE_TAILSCALE_IP is required}:3002:3002"
+    environment:
+      - TZ=Australia/Sydney
+      - PORT=3002
+      - HOST=0.0.0.0
+      - REDIS_URL=redis://firecrawl-redis:6379
+      - REDIS_RATE_LIMIT_URL=redis://firecrawl-redis:6379
+      - NUQ_DATABASE_URL=postgresql://postgres:${FIRECRAWL_PG_PASSWORD:?FIRECRAWL_PG_PASSWORD is required}@nuq-postgres:5432/postgres
+      - POSTGRES_HOST=nuq-postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${FIRECRAWL_PG_PASSWORD:?FIRECRAWL_PG_PASSWORD is required}
+      - POSTGRES_DB=postgres
+      - PLAYWRIGHT_MICROSERVICE_URL=http://firecrawl-playwright:3000/scrape
+      - NUM_WORKERS_PER_QUEUE=2
+      - USE_DB_AUTHENTICATION=false
+      - BULL_AUTH_KEY=${FIRECRAWL_BULL_AUTH_KEY:?FIRECRAWL_BULL_AUTH_KEY is required}
+      - OPENAI_BASE_URL=http://${OVH_TAILSCALE_IP:?OVH_TAILSCALE_IP is required}:3000/v1
+      - OPENAI_API_KEY=${OMNIROUTE_API_KEY:-}
+    depends_on:
+      - firecrawl-redis
+      - nuq-postgres
+      - firecrawl-playwright
+    networks:
+      - crawler_net
+
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    container_name: crawl4ai
+    restart: unless-stopped
+    mem_limit: 3072m
+    shm_size: "1gb"
+    ports:
+      - "${ORACLE_TAILSCALE_IP:?ORACLE_TAILSCALE_IP is required}:11235:11235"
+    environment:
+      - TZ=Australia/Sydney
+      - HOST=0.0.0.0
+      - PLAYWRIGHT_MAX_CONCURRENCY=2
+      - CRAWL4AI_API_TOKEN=${CRAWL4AI_API_TOKEN:?CRAWL4AI_API_TOKEN is required}
+    networks:
+      - crawler_net
