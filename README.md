@@ -62,10 +62,36 @@ flowchart LR
 
 ---
 
+## Live Deployment Screenshots
+
+### Control Plane & Multi-Host Telemetry (Over Tailscale)
+| Arcane Manager (`2/2` Agents Online) | All 17 Containers Across OVH & Oracle |
+| :---: | :---: |
+| ![Arcane Dashboard](docs/screenshots/01-arcane-dashboard.png) | ![Arcane Containers](docs/screenshots/02-arcane-containers.png) |
+
+| Beszel Multi-Host Overview | Beszel Container & Host Telemetry |
+| :---: | :---: |
+| ![Beszel Systems](docs/screenshots/03-beszel-systems.png) | ![Beszel Telemetry](docs/screenshots/04-beszel-telemetry.png) |
+
+### AI Gateway, LLM Router, Automation & Vault
+| Hermes Agent (`Running` & `api_server` Connected) | OmniRoute Unified LLM Router |
+| :---: | :---: |
+| ![Hermes Dashboard](docs/screenshots/05-hermes-dashboard.png) | ![OmniRoute Dashboard](docs/screenshots/06-omniroute-dashboard.png) |
+
+| n8n Task Processor Workflow (HTTPS via Caddy) | Vaultwarden (HTTPS via Caddy, Signups Locked) |
+| :---: | :---: |
+| ![n8n Workflow](docs/screenshots/07-n8n-workflow.jpg) | ![Vaultwarden Login](docs/screenshots/08-vaultwarden-login.png) |
+
+### Firewall Lockdown & Encrypted Backups
+![OVH UFW & rclone crypt Backup Proof](docs/screenshots/09-ovh-firewall-and-backups.png)
+
+---
+
 ## Repository Layout
 
 ```text
 .
+├── .gitattributes
 ├── .gitignore
 ├── GEMINI.md
 ├── README.md
