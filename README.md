@@ -82,8 +82,10 @@ flowchart LR
 | :---: | :---: |
 | ![n8n Workflow](docs/screenshots/07-n8n-workflow.jpg) | ![Vaultwarden Login](docs/screenshots/08-vaultwarden-login.png) |
 
-### Firewall Lockdown & Encrypted Backups
-![OVH UFW & rclone crypt Backup Proof](docs/screenshots/09-ovh-firewall-and-backups.png)
+### Monitoring, Firewall Lockdown & Encrypted Backups
+| Uptime Kuma (`8/8` Services Up) | OVH UFW & `rclone crypt` Backup Proof |
+| :---: | :---: |
+| ![Uptime Kuma](docs/screenshots/10-uptime-kuma.png) | ![OVH UFW & rclone crypt Backup Proof](docs/screenshots/09-ovh-firewall-and-backups.png) |
 
 ---
 
